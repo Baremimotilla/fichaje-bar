@@ -1,0 +1,412 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b32">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Fichaje Bar</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#202b27;background:#f2f5f3}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#173b32;color:white;padding:18px;text-align:center}
+header h1{margin:0;font-size:25px}
+main{max-width:850px;margin:20px auto;padding:0 14px}
+.card{background:white;border-radius:12px;padding:18px;margin-bottom:15px;box-shadow:0 2px 8px #0000000c}
+h2{font-size:19px;margin:0 0 14px}
+input,select,button{font:inherit;padding:11px;border:1px solid #ccd5d0;border-radius:7px;width:100%;margin:5px 0}
+button{background:#17634d;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e8efeb;color:#173b32}
+button.danger{background:#a83232}
+button.small{width:auto;padding:7px 10px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.employee{border:1px solid #e0e7e2;border-radius:9px;padding:12px;margin:9px 0}
+.employee strong{display:block;margin-bottom:7px}
+.muted{color:#66736c;font-size:13px}
+.status{font-weight:bold;color:#17634d}
+.hidden{display:none!important}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+nav button{width:auto;flex:1;min-width:90px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e4e9e5}
+.scroll{overflow-x:auto}
+.notice{background:#fff5d9;padding:12px;border-radius:8px;font-size:13px}
+@media(max-width:520px){.row{flex-wrap:wrap}nav button{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fichaje Bar</h1>
+  <div class="muted" style="color:#d8e6df">Control horario de empleados</div>
+</header>
+
+<main>
+<section id="setup" class="card hidden">
+  <h2>Crear administrador</h2>
+  <p>Es la primera vez que se abre la aplicación. Crea la contraseña del administrador.</p>
+  <input id="newPass" type="password" placeholder="Nueva contraseña" autocomplete="new-password">
+  <input id="newPass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password">
+  <button onclick="createAdmin()">Crear administrador</button>
+  <p class="muted">Guarda la contraseña en un lugar seguro. No se puede recuperar si la olvidas.</p>
+</section>
+
+<section id="login" class="card hidden">
+  <h2>Acceso del administrador</h2>
+  <input id="loginPass" type="password" placeholder="Contraseña" autocomplete="current-password">
+  <button onclick="login()">Entrar</button>
+  <p id="loginError" class="muted"></p>
+</section>
+
+<section id="app" class="hidden">
+  <nav>
+    <button onclick="showTab('clock')">Fichar</button>
+    <button onclick="showTab('employees')">Empleados</button>
+    <button onclick="showTab('history')">Historial</button>
+    <button onclick="showTab('reports')">Informes</button>
+    <button onclick="showTab('backup')">Copias</button>
+  </nav>
+
+  <section id="clock" class="tab card">
+    <h2>Fichar empleado</h2>
+    <label>Selecciona tu nombre</label>
+    <select id="clockEmployee"></select>
+    <div id="clockStatus" class="muted">Selecciona un empleado.</div>
+    <button onclick="punch('in')">ENTRADA</button>
+    <button onclick="punch('out')" class="secondary">SALIDA</button>
+    <p class="muted">Cada entrada se empareja con su salida. Se permiten varios tramos al día.</p>
+  </section>
+
+  <section id="employees" class="tab card hidden">
+    <h2>Gestionar empleados</h2>
+    <div class="row">
+      <input id="employeeName" placeholder="Nombre del empleado">
+      <button onclick="addEmployee()">Añadir</button>
+    </div>
+    <div id="employeeList"></div>
+  </section>
+
+  <section id="history" class="tab card hidden">
+    <h2>Historial de fichajes</h2>
+    <label>Empleado</label>
+    <select id="historyEmployee" onchange="renderHistory()"></select>
+    <label>Fecha desde</label>
+    <input id="historyFrom" type="date" onchange="renderHistory()">
+    <label>Fecha hasta</label>
+    <input id="historyTo" type="date" onchange="renderHistory()">
+    <div id="historyList" class="scroll"></div>
+    <hr>
+    <h2>Añadir fichaje manual</h2>
+    <p class="muted">El administrador puede registrar un tramo completo, incluso de días anteriores.</p>
+    <label>Empleado</label>
+    <select id="manualEmployee"></select>
+    <label>Entrada (fecha y hora)</label>
+    <input id="manualStart" type="datetime-local">
+    <label>Salida (fecha y hora)</label>
+    <input id="manualEnd" type="datetime-local">
+    <button onclick="addManual()">Guardar fichaje manual</button>
+  </section>
+
+  <section id="reports" class="tab card hidden">
+    <h2>Resumen mensual</h2>
+    <label>Mes</label>
+    <input id="reportMonth" type="month" onchange="renderReport()">
+    <div id="reportResult" class="scroll"></div>
+    <button onclick="exportCSV()">Exportar informe CSV</button>
+  </section>
+
+  <section id="backup" class="tab card hidden">
+    <h2>Copias de seguridad</h2>
+    <p>Descarga una copia de todos los empleados, fichajes y auditoría. Hazlo regularmente y guarda el archivo fuera de la tablet.</p>
+    <button onclick="backup()">Descargar copia de seguridad</button>
+    <hr>
+    <h2>Restaurar una copia</h2>
+    <input type="file" id="backupFile" accept=".json,application/json">
+    <button class="secondary" onclick="restoreBackup()">Restaurar copia</button>
+    <p class="notice">Restaurar sustituye los datos actuales. Haz antes una copia de seguridad.</p>
+  </section>
+
+  <div class="card">
+    <button class="secondary" onclick="logout()">Cerrar sesión del administrador</button>
+  </div>
+</section>
+</main>
+
+<script>
+"use strict";
+
+const KEY = "fichajebar_datos_v1";
+const AUTH = "fichajebar_admin_v1";
+let data = {employees:[],records:[],audit:[]};
+let adminHash = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function loadData(){
+  try {
+    const saved=JSON.parse(localStorage.getItem(KEY));
+    if(saved && Array.isArray(saved.employees) && Array.isArray(saved.records)){
+      data={employees:saved.employees,records:saved.records,audit:Array.isArray(saved.audit)?saved.audit:[]};
+    }
+  } catch(e){ alert("No se pudieron leer los datos guardados."); }
+}
+function saveData(){ localStorage.setItem(KEY,JSON.stringify(data)); }
+function getAdmin(){try{return JSON.parse(localStorage.getItem(AUTH));}catch(e){return null;}}
+function randomSalt(){
+  const a=new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function hashPassword(password,salt){
+  const enc=new TextEncoder();
+  const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:150000,hash:"SHA-256"},key,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function createAdmin(){
+  const p=$("newPass").value, p2=$("newPass2").value;
+  if(p.length<8){alert("La contraseña debe tener al menos 8 caracteres.");return;}
+  if(p!==p2){alert("Las contraseñas no coinciden.");return;}
+  if(!crypto.subtle){alert("Para crear la contraseña segura, abre la aplicación desde su dirección HTTPS.");return;}
+  const salt=randomSalt();
+  const hash=await hashPassword(p,salt);
+  localStorage.setItem(AUTH,JSON.stringify({salt,hash}));
+  $("newPass").value=$("newPass2").value="";
+  showLogin();
+}
+async function login(){
+  const saved=getAdmin(), p=$("loginPass").value;
+  if(!saved)return;
+  const hash=await hashPassword(p,saved.salt);
+  if(hash!==saved.hash){$("loginError").textContent="Contraseña incorrecta.";return;}
+  $("loginPass").value="";
+  $("loginError").textContent="";
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  refreshAll();
+  showTab("clock");
+}
+function showLogin(){
+  $("setup").classList.add("hidden");
+  $("login").classList.remove("hidden");
+}
+function logout(){
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+}
+function showTab(id){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));
+  $(id).classList.remove("hidden");
+  if(id==="history")renderHistory();
+  if(id==="reports")renderReport();
+}
+function nowText(ms){return new Date(ms).toLocaleString("es-ES");}
+function localDate(ms){
+  const d=new Date(ms);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function dateInputToMs(value){return value?new Date(value).getTime():NaN;}
+function employeeName(id){return data.employees.find(e=>e.id===id)?.name || "Empleado eliminado";}
+function activeRecords(id){return data.records.filter(r=>r.employeeId===id && !r.deleted);}
+function openRecord(id){return activeRecords(id).find(r=>r.end===null);}
+function audit(action,recordId,detail){
+  data.audit.push({at:Date.now(),action,recordId,detail});
+}
+function refreshSelects(){
+  const opts=data.employees.filter(e=>e.active).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("");
+  ["clockEmployee","historyEmployee","manualEmployee"].forEach(id=>{
+    const el=$(id), old=el.value;
+    el.innerHTML=opts || '<option value="">No hay empleados activos</option>';
+    if([...el.options].some(o=>o.value===old))el.value=old;
+  });
+  updateClockStatus();
+}
+function refreshAll(){refreshSelects();renderEmployees();renderHistory();renderReport();}
+function updateClockStatus(){
+  const id=$("clockEmployee").value, open=id?openRecord(id):null;
+  $("clockStatus").textContent=!id?"Añade primero un empleado.":open
+    ?"Hay una entrada abierta desde "+nowText(open.start)+". Debes fichar la salida."
+    :"No hay ningún turno abierto. Puede fichar una entrada.";
+}
+$("clockEmployee").addEventListener("change",updateClockStatus);
+
+function punch(type){
+  const id=$("clockEmployee").value;
+  if(!id){alert("Selecciona un empleado.");return;}
+  const open=openRecord(id), now=Date.now();
+  if(type==="in"){
+    if(open){alert("Este empleado ya tiene una entrada sin salida.");return;}
+    const r={id:crypto.randomUUID(),employeeId:id,start:now,end:null,source:"terminal",createdAt:now,updatedAt:now,deleted:false};
+    data.records.push(r);audit("Entrada fichada",r.id,"Entrada desde terminal");
+  } else {
+    if(!open){alert("No hay ninguna entrada pendiente para cerrar.");return;}
+    open.end=now;open.updatedAt=now;
+    audit("Salida fichada",open.id,"Salida desde terminal");
+  }
+  saveData();refreshAll();
+}
+
+function addEmployee(){
+  const name=$("employeeName").value.trim();
+  if(!name){alert("Escribe un nombre.");return;}
+  if(data.employees.some(e=>e.name.toLowerCase()===name.toLowerCase())){alert("Ese empleado ya existe.");return;}
+  data.employees.push({id:crypto.randomUUID(),name,active:true});
+  audit("Empleado añadido",null,name);
+  $("employeeName").value="";
+  saveData();refreshAll();
+}
+function renderEmployees(){
+  $("employeeList").innerHTML=data.employees.map(e=>`
+    <div class="employee">
+      <strong>${esc(e.name)}</strong>
+      <span class="muted">${e.active?"Activo":"Inactivo"}</span><br>
+      <button class="small secondary" onclick="renameEmployee('${e.id}')">Cambiar nombre</button>
+      <button class="small ${e.active?"danger":"secondary"}" onclick="toggleEmployee('${e.id}')">${e.active?"Desactivar":"Activar"}</button>
+    </div>`).join("") || "<p>No hay empleados.</p>";
+}
+function renameEmployee(id){
+  const e=data.employees.find(x=>x.id===id);if(!e)return;
+  const name=prompt("Nuevo nombre:",e.name);
+  if(!name || !name.trim())return;
+  const old=e.name;e.name=name.trim();
+  audit("Nombre de empleado cambiado",null,old+" → "+e.name);
+  saveData();refreshAll();
+}
+function toggleEmployee(id){
+  const e=data.employees.find(x=>x.id===id);if(!e)return;
+  e.active=!e.active;audit(e.active?"Empleado activado":"Empleado desactivado",null,e.name);
+  saveData();refreshAll();
+}
+
+function renderHistory(){
+  if(!$("historyList"))return;
+  const id=$("historyEmployee").value, from=$("historyFrom").value, to=$("historyTo").value;
+  let rows=data.records.filter(r=>!r.deleted && (!id||r.employeeId===id));
+  rows=rows.filter(r=>{
+    const day=localDate(r.start);
+    return (!from||day>=from)&&(!to||day<=to);
+  }).sort((a,b)=>b.start-a.start);
+  $("historyList").innerHTML=rows.map(r=>`
+    <div class="employee">
+      <strong>${esc(employeeName(r.employeeId))}</strong>
+      <div>Entrada: ${nowText(r.start)}</div>
+      <div>Salida: ${r.end===null?"<span class='status'>Pendiente</span>":nowText(r.end)}</div>
+      <div class="muted">Origen: ${esc(r.source)}</div>
+      <button class="small secondary" onclick="editRecord('${r.id}')">Corregir</button>
+      <button class="small danger" onclick="deleteRecord('${r.id}')">Anular</button>
+    </div>`).join("") || "<p>No hay fichajes en ese periodo.</p>";
+}
+function editRecord(id){
+  const r=data.records.find(x=>x.id===id);if(!r)return;
+  const start=prompt("Nueva entrada (AAAA-MM-DD HH:MM):",toLocalInput(r.start).replace("T"," "));
+  if(start===null)return;
+  const end=prompt("Nueva salida (AAAA-MM-DD HH:MM), o deja vacío si sigue abierta:",r.end===null?"":toLocalInput(r.end).replace("T"," "));
+  if(end===null)return;
+  const s=dateInputToMs(start.replace(" ","T"));
+  const e=end.trim()?dateInputToMs(end.replace(" ","T")):null;
+  if(!Number.isFinite(s)||(e!==null&&(!Number.isFinite(e)||e<=s))){alert("Comprueba las fechas y horas. La salida debe ser posterior a la entrada.");return;}
+  if(data.records.some(x=>x.id!==id&&!x.deleted&&x.employeeId===r.employeeId&&x.end===null&&e===null)){alert("Ese empleado ya tiene otro turno abierto.");return;}
+  const before={start:r.start,end:r.end};
+  r.start=s;r.end=e;r.updatedAt=Date.now();
+  audit("Fichaje corregido",id,JSON.stringify({antes:before,despues:{start:s,end:e}}));
+  saveData();refreshAll();
+}
+function toLocalInput(ms){
+  const d=new Date(ms);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function deleteRecord(id){
+  if(!confirm("¿Quieres anular este fichaje? Quedará guardado en la auditoría."))return;
+  const r=data.records.find(x=>x.id===id);if(!r)return;
+  r.deleted=true;r.updatedAt=Date.now();
+  audit("Fichaje anulado",id,JSON.stringify({start:r.start,end:r.end}));
+  saveData();refreshAll();
+}
+function addManual(){
+  const id=$("manualEmployee").value;
+  const s=dateInputToMs($("manualStart").value);
+  const e=dateInputToMs($("manualEnd").value);
+  if(!id||!Number.isFinite(s)||!Number.isFinite(e)||e<=s){alert("Selecciona empleado y comprueba entrada y salida.");return;}
+  const r={id:crypto.randomUUID(),employeeId:id,start:s,end:e,source:"manual",createdAt:Date.now(),updatedAt:Date.now(),deleted:false};
+  data.records.push(r);audit("Fichaje manual añadido",r.id,employeeName(id)+"; "+nowText(s)+" - "+nowText(e));
+  saveData();$("manualStart").value="";$("manualEnd").value="";refreshAll();
+  alert("Fichaje manual guardado.");
+}
+
+function durationText(ms){
+  const mins=Math.floor(ms/60000),h=Math.floor(mins/60),m=mins%60;
+  return h+" h "+m+" min";
+}
+function monthRecords(){
+  const month=$("reportMonth").value;
+  return data.records.filter(r=>!r.deleted&&r.end!==null&&localDate(r.start).slice(0,7)===month);
+}
+function renderReport(){
+  if(!$("reportResult"))return;
+  const rows=monthRecords();
+  const totals=new Map();
+  rows.forEach(r=>{
+    const t=totals.get(r.employeeId)||{ms:0,days:new Set()};
+    t.ms+=r.end-r.start;t.days.add(localDate(r.start));totals.set(r.employeeId,t);
+  });
+  let html="<table><tr><th>Empleado</th><th>Días</th><th>Horas</th></tr>";
+  let all=0,allDays=new Set();
+  data.employees.forEach(e=>{
+    const t=totals.get(e.id)||{ms:0,days:new Set()};
+    all+=t.ms;t.days.forEach(d=>allDays.add(d));
+    html+=`<tr><td>${esc(e.name)}</td><td>${t.days.size}</td><td>${durationText(t.ms)}</td></tr>`;
+  });
+  html+=`<tr><th>Total conjunto</th><th>${allDays.size}</th><th>${durationText(all)}</th></tr></table>`;
+  $("reportResult").innerHTML=html;
+}
+function exportCSV(){
+  const rows=monthRecords().sort((a,b)=>a.start-b.start);
+  const lines=[["Empleado","Fecha entrada","Hora entrada","Fecha salida","Hora salida","Duracion minutos","Origen"]];
+  rows.forEach(r=>{
+    const s=new Date(r.start),e=new Date(r.end);
+    lines.push([employeeName(r.employeeId),localDate(r.start),s.toLocaleTimeString("es-ES"),localDate(r.end),e.toLocaleTimeString("es-ES"),Math.round((r.end-r.start)/60000),r.source]);
+  });
+  const csv="\uFEFF"+lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+  download(new Blob([csv],{type:"text/csv;charset=utf-8"}),"informe-fichajes.csv");
+}
+function backup(){
+  const content=JSON.stringify({version:1,createdAt:new Date().toISOString(),data,admin:getAdmin()},null,2);
+  download(new Blob([content],{type:"application/json"}),"copia-fichajebar.json");
+}
+function download(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
+}
+async function restoreBackup(){
+  const file=$("backupFile").files[0];if(!file){alert("Selecciona un archivo de copia.");return;}
+  if(!confirm("Esto sustituirá los datos actuales. ¿Has descargado una copia de seguridad de los datos actuales?"))return;
+  try{
+    const obj=JSON.parse(await file.text());
+    if(!obj.data||!Array.isArray(obj.data.employees)||!Array.isArray(obj.data.records)){throw new Error("Formato incorrecto");}
+    data={employees:obj.data.employees,records:obj.data.records,audit:Array.isArray(obj.data.audit)?obj.data.audit:[]};
+    if(obj.admin)localStorage.setItem(AUTH,JSON.stringify(obj.admin));
+    saveData();refreshAll();alert("Copia restaurada.");
+  }catch(e){alert("No se pudo restaurar: el archivo no parece una copia válida.");}
+}
+
+function start(){
+  loadData();
+  const month=new Date();
+  $("reportMonth").value=month.getFullYear()+"-"+String(month.getMonth()+1).padStart(2,"0");
+  if(!getAdmin())$("setup").classList.remove("hidden");
+  else showLogin();
+}
+start();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.error("Error al activar el modo sin conexión:", error));
+  });
+}
+</script>
+</body>
+</html>
